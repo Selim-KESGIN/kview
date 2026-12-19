@@ -1,0 +1,6 @@
+[project]
+name = "fixture-proj"
+version = "0.1.0"
+description = "pyprobe schema testi fixture projesi"
+requires-python = ">=3.10"
+dependencies = []
