@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "kview"
-version = "0.1.2"
+version = "0.10"
 description = "Python codebase question engine: stateless AST point queries (call graph, structure, entrypoints) as JSON — for AI agents and scripts"
 readme = "README.md"
 license = { text = "MIT" }

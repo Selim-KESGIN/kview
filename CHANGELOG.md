@@ -2,6 +2,14 @@
 
 All notable changes to this project are documented here.
 
+## [0.10] — 2026-12-19
+
+İlk gerçek PyPI sürümü. TestPyPI'deki 0.1.x deneme turu bitti; `kview` artık
+`pip install kview` ile kurulabilir.
+
+- 26 nokta-sorgu komutu + `schema` + `map` (proje haritası demeti)
+- Durum: `--version` → `kview 0.10`
+
 ## [0.1.2] — 2026-12-19
 
 `map` komutu eklendi: `kview.mapgen` — agent_map_generator prototipi kview içine
