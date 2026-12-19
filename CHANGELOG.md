@@ -2,6 +2,14 @@
 
 All notable changes to this project are documented here.
 
+## [0.1.2] — 2026-12-19
+
+`map` komutu eklendi: `kview.mapgen` — agent_map_generator prototipi kview içine
+gömüldü. msgpack/.mpk kaldırıldı (JSON only), `tomllib` kullanılıyor,
+`generate_dependency_graph` artık her modül için transitif kapanışı hesaplıyor
+(önceki: sadece son modül), `BUILTIN_TYPES` sadeleştirildi (stdlib/typing/builtins),
+`CREATE TABLE` yalnız string literal argümanlardan okunuyor.
+
 ## [0.1.1] — 2026-12-19
 
 `--version` bayragi eklendi (TestPyPI ayni surumu yeniden yuklemeye izin vermedi: 0.1.1).

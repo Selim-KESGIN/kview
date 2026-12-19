@@ -14,6 +14,7 @@ from typing import Any, Dict, List, Optional
 
 from . import __version__
 from .commands.analyze import cmd_api, cmd_db_schema, cmd_dead_code, cmd_todo, cmd_types
+from .mapgen import MapGenerator
 from .commands.graph import (
     cmd_call_tree,
     cmd_callees,
@@ -151,6 +152,19 @@ def build_parser() -> argparse.ArgumentParser:
         ],
     )
     mk(
+        "map",
+        "project map bundle (interfaces, call trees, schemas, smells, dead code)",
+        opts=[
+            (
+                "--out",
+                {
+                    "default": None,
+                    "help": "output dir (default: <project>/projectmaps)",
+                },
+            )
+        ],
+    )
+    mk(
         "schema",
         "output schema of commands (discoverability)",
         opts=[
@@ -168,6 +182,16 @@ def build_parser() -> argparse.ArgumentParser:
 
 def _detect_entrypoints_cmd(a, files: Dict[str, FileMap]) -> int:
     return _out({"entrypoint": _detect_entrypoints(files)}, a)
+
+
+def _map_cmd(a) -> int:
+    """Project map bundle: one scan, many JSON maps (see kview.mapgen)."""
+    root = Path(a.project).resolve()
+    out = Path(a.out).resolve() if a.out else root / "projectmaps"
+    gen = MapGenerator(root, out)
+    gen.scan_project(verbose=False)
+    written = gen.save_all()
+    return _out({"scanned": len(gen.python_payloads), "files_written": written}, a)
 
 
 _COMMANDS = {
@@ -198,6 +222,7 @@ _COMMANDS = {
     "tail": cmd_tail,
     "lines": cmd_lines,
     "schema": cmd_schema,
+    "map": lambda a, files: _map_cmd(a),
 }
 
 
@@ -220,6 +245,9 @@ def main(argv: Optional[List[str]] = None) -> int:
             file=sys.stderr,
         )
         return 1
+    # map does its own scan (its own worker pool); skip the shared hot scan
+    if a.cmd == "map":
+        return _map_cmd(a)
     # hot scan (NO index): every query re-parses; artifact exclusions live in scan
     files = _load_all(root, tuple(a.exclude))
     if not files:

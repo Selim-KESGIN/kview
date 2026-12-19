@@ -361,6 +361,10 @@ _SCHEMA: Dict[str, Dict[str, Any]] = {
         "bitis": "int",
         "satirlar": "list[str] ('N: text')",
     },
+    "map": {
+        "scanned": "int (python file count)",
+        "files_written": "list[str] (written .json maps)",
+    },
 }
 
 
