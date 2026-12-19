@@ -26,11 +26,11 @@ def _human_size(n: int) -> str:
 
 
 def cmd_about(a, files: Dict[str, FileMap]) -> int:
-    """Proje kendini tanitir: kimlik + README + yapi + veri izleri + bagimlilik."""
+    """The project introduces itself: identity + README + structure + state evidence + deps."""
     root = Path(a.project)
     data: Dict[str, Any] = {"proje": str(root)}
 
-    # 1) Paket kimligi: pyproject.toml -> setup.cfg
+    # 1) package identity: pyproject.toml -> setup.cfg
     pp = root / "pyproject.toml"
     if pp.exists():
         try:
@@ -67,7 +67,7 @@ def cmd_about(a, files: Dict[str, FileMap]) -> int:
             except Exception as e:  # noqa: BLE001
                 data["kimlik"] = {"hata": f"setup.cfg okunamadi: {e}"}
 
-    # 2) README (ilk N satir)
+    # 2) README (first N lines)
     for rd in ("README.md", "README.rst", "README", "README.txt"):
         rp = root / rd
         if rp.exists():
@@ -82,24 +82,24 @@ def cmd_about(a, files: Dict[str, FileMap]) -> int:
             except Exception as e:  # noqa: BLE001
                 data["readme"] = {"hata": f"readme okunamadi: {e}"}
 
-    # 3) Ust-seviye yapi (py dosya sayisiyla)
-    yapi: List[Dict[str, Any]] = []
+    # 3) top-level structure (with .py file counts)
+    structure: List[Dict[str, Any]] = []
     try:
         for d in sorted(root.iterdir()):
             if d.is_dir() and not d.name.startswith((".",)):
                 n = sum(1 for _ in d.glob("*.py"))
                 if n:
-                    yapi.append({"dizin": d.name, "py_dosya": n})
+                    structure.append({"dizin": d.name, "py_dosya": n})
     except Exception:  # noqa: BLE001
         pass
-    data["yapi"] = yapi
+    data["yapi"] = structure
 
-    # 3.5) Entry point (R5-2: "proje nedir?" sorusu "nasil calistirilir?"i de cevaplamiyor)
+    # 3.5) entrypoints (R5-2: "what is this project?" must also answer "how do I run it?")
     eps = _detect_entrypoints(files)
     data["entrypoint"] = [{**e, "doc": _doc_of(files, e["dosya"])} for e in eps]
 
-    # 3.6) Veri izleri (R6-1): kod-disi urunler projenin HALINI ele verir —
-    # mevcut index, DB, lock, git. "Bu proje zaten hazirmis?" sorusu kazmadan cevaplanir.
+    # 3.6) state evidence (R6-1): non-code artifacts reveal the project's STATE —
+    # existing index, DB, locks, git. "Was this project already set up?" without digging.
     veri_izleri: Dict[str, Any] = {}
     try:
         data_d = root / "data"
@@ -151,11 +151,11 @@ def cmd_about(a, files: Dict[str, FileMap]) -> int:
         pass
     data["veri_izleri"] = veri_izleri
 
-    # 4) Dis bagimlilik (parse'den)
+    # 4) external dependencies (from the parse)
     external = sorted({m for fm in files.values() for m in fm.imports_external})
     data["dis_paketler"] = external[:50]
 
-    # 5) Ana dosya docstring'leri (amaci ne anlatiyor?)
+    # 5) docstrings of key files (what do they say the project does?)
     amac: List[Dict[str, Any]] = []
     for path in ("cli.py", "main.py", "app.py", "server.py", "api.py", "__init__.py"):
         fm = files.get(path)
@@ -167,7 +167,7 @@ def cmd_about(a, files: Dict[str, FileMap]) -> int:
 
 
 def cmd_config(a, files: Dict[str, FileMap]) -> int:
-    """Anahtar ayarlar: ust-seviye sabitler (ad=deger) + ortam degiskeni kullanimi."""
+    """Key settings: top-level constants (name=value) + environment variable usage."""
     sabitler: List[Dict[str, Any]] = []
     envler: List[Dict[str, Any]] = []
     for path, fm in files.items():
@@ -195,13 +195,13 @@ def cmd_config(a, files: Dict[str, FileMap]) -> int:
     )
 
 
-# komut -> {alan: tip} (discoverability: agent/sahip cikti sekmeyi tahmin etmesin)
+# command -> {field: type} (discoverability: never guess the output shape)
 _SCHEMA: Dict[str, Dict[str, Any]] = {
     "summary": {
         "proje": "str",
-        "dikkat": "list[{neden,dosya,satir,doc}] (R5-3: serbest script'ler; cikti en basinda)",
+        "dikkat": "list[{neden,dosya,satir,doc}] (R5-3: free scripts; shown first in output)",
         "dosya_sayisi": "int",
-        "hariç_tutanlar": "dict (hariç anahtar -> dosya sayisi)",
+        "hariç_tutanlar": "dict (exclusion key -> file count)",
         "toplam_satir": "int",
         "sinif": "int",
         "nested_sinif": "int",
@@ -213,8 +213,8 @@ _SCHEMA: Dict[str, Dict[str, Any]] = {
         "dis_paketler": "list[str]",
         "stdlib_paketler": "list[str]",
         "en_buyuk_dosya": "list[{dosya,satir,sinif,fonk}]",
-        "entrypoint": "list[{dosya,tur,satir,fonk?,cagrilar?,doc}] (doc: modul docstring basi, R5)",
-        "hatali_dosya": "dict (dosya -> hata metni)",
+        "entrypoint": "list[{dosya,tur,satir,fonk?,cagrilar?,doc}] (doc: module docstring preview, R5)",
+        "hatali_dosya": "dict (file -> error text)",
     },
     "files": {"sayi": "int", "files": "list[{dosya,satir,sinif,fonk,metot}]"},
     "toc": {
@@ -254,11 +254,11 @@ _SCHEMA: Dict[str, Dict[str, Any]] = {
     "context": {
         "symbol": "str",
         "tür": "str (fonksiyon|class)",
-        "class": "dict|None (kosullu: symbol sinif ise)",
-        "fonksiyon": "dict|None (kosullu: symbol fonk/metot ise)",
-        "neyi_cagiriyor": "list[str] (kosullu)",
-        "kime_cagrilan": "list[{dosya,fonk,satir}] (kosullu)",
-        "ayni_dosyadaki": "dict{fonk: list[str], sinif: list[str]} (kosullu)",
+        "class": "dict|None (conditional: present when the symbol is a class)",
+        "fonksiyon": "dict|None (conditional: present when the symbol is a function/method)",
+        "neyi_cagiriyor": "list[str] (conditional)",
+        "kime_cagrilan": "list[{dosya,fonk,satir}] (conditional)",
+        "ayni_dosyadaki": "dict{fonk: list[str], sinif: list[str]} (conditional)",
     },
     "search": {
         "sorgu": "str",
@@ -296,11 +296,11 @@ _SCHEMA: Dict[str, Dict[str, Any]] = {
     },
     "call-tree": {
         "kok": "str",
-        "agac": "list[{derinlik,fonk,ind}] (ind: '  ' x derinlik)",
+        "agac": "list[{derinlik,fonk,ind}] (ind: '  ' x depth)",
     },
     "cycle": {
         "dongu": "int",
-        "donguler": "list[list[str]] (modul zincirleri)",
+        "donguler": "list[list[str]] (module chains)",
     },
     "api": {
         "endpoint": "int",
@@ -330,10 +330,10 @@ _SCHEMA: Dict[str, Dict[str, Any]] = {
     "about": {
         "proje": "str",
         "kimlik": "dict|None (pyproject/setup.cfg)",
-        "readme": "dict|None (dosya,satir,baş)",
+        "readme": "dict|None (file, lines, head)",
         "yapi": "list[{dizin,py_dosya}]",
         "entrypoint": "list[{dosya,tur,satir,fonk?,cagrilar?,doc}] (R5-2)",
-        "veri_izleri": "dict{data_dizini?,hazirlik_izleri?,git?} (R6-1: kod-disi hazirlik kanitlari)",
+        "veri_izleri": "dict{data_dizini?,hazirlik_izleri?,git?} (R6-1: non-code readiness evidence)",
         "dis_paketler": "list[str]",
         "ana_docstringler": "list[{dosya,docstring}]",
     },
@@ -346,12 +346,12 @@ _SCHEMA: Dict[str, Dict[str, Any]] = {
     "head": {
         "dosya": "str",
         "modul_docstring": "str",
-        "ilk_satirlar": "list[str] ('N: metin')",
+        "ilk_satirlar": "list[str] ('N: text')",
     },
     "tail": {
         "dosya": "str",
         "toplam_satir": "int",
-        "son_satirlar": "list[str] ('N: metin')",
+        "son_satirlar": "list[str] ('N: text')",
         "main_blok": "dict|None",
     },
     "lines": {
@@ -359,17 +359,17 @@ _SCHEMA: Dict[str, Dict[str, Any]] = {
         "toplam_satir": "int",
         "baslangic": "int",
         "bitis": "int",
-        "satirlar": "list[str] ('N: metin')",
+        "satirlar": "list[str] ('N: text')",
     },
 }
 
 
 def cmd_schema(a, files: Dict[str, FileMap]) -> int:
-    """Komut cikti semalari (alan + tip). --komut verilmezse tumu listelenir."""
+    """Command output schemas (field + type). Without --komut, all commands are listed."""
     hedef = a.komut
     if hedef:
         if hedef not in _SCHEMA:
-            return _err(f"komut bilinmiyor: {hedef} (mevcut: {', '.join(_SCHEMA)})", a)
+            return _err(f"unknown command: {hedef} (available: {', '.join(_SCHEMA)})", a)
         out = {"komut": hedef, "alanlar": _SCHEMA[hedef]}
     else:
         out = {

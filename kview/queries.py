@@ -13,7 +13,7 @@ from .models import ClassInfo, FileMap, Symbol
 
 
 def _doc_of(files: Dict[str, FileMap], dosya: str, n: int = 80) -> str:
-    """Modul docstring basi (dosya haritada yoksa bos dize)."""
+    """Module docstring preview (empty string when the file is not in the map)."""
     fm = files.get(dosya)
     return (fm.docstring if fm else "")[:n]
 
@@ -52,11 +52,11 @@ def _rel_to_module(root: Path, rel: str) -> str:
 
 
 def _detect_entrypoints(files: Dict[str, FileMap]) -> List[Dict[str, Any]]:
-    """Giris noktasi: (1) __main__ bloku (AST, birincil) (2) main/run/cli/app + CLI dekorator."""
+    """Entrypoints: (1) AST-detected __main__ block (primary), (2) main/run/cli/app + CLI decorators."""
     out: List[Dict[str, Any]] = []
     seen_main: set = set()
     for path, fm in files.items():
-        # 1) __main__ bloku (AST) — en guvenilir giris noktasi
+        # 1) __main__ block (AST) — the most reliable entrypoint signal
         if fm.main_block:
             seen_main.add(path)
             out.append(
@@ -67,7 +67,7 @@ def _detect_entrypoints(files: Dict[str, FileMap]) -> List[Dict[str, Any]]:
                     "cagrilar": fm.main_block["cagrilar"],
                 }
             )
-        # 2) main/run/cli/app fonk + CLI dekorator (main bloku olmayan dosyalar icin)
+        # 2) main/run/cli/app functions + CLI decorators (for files without __main__)
         for f in fm.functions:
             if f.name in ("main", "run", "cli", "app") or any(
                 "argparse" in d or "click" in d or "typer" in d for d in f.decorators
@@ -80,7 +80,7 @@ def _detect_entrypoints(files: Dict[str, FileMap]) -> List[Dict[str, Any]]:
 
 
 def _symbol_at(files: Dict[str, FileMap], path: str, lineno: int) -> Optional[str]:
-    """Satir icindeki EN IC (en son baslayan) symbol etiketi (fonk + metot)."""
+    """Label of the INNERMOST symbol containing the line (functions + methods)."""
     fm = files.get(path)
     if not fm:
         return None
@@ -94,13 +94,13 @@ def _symbol_at(files: Dict[str, FileMap], path: str, lineno: int) -> Optional[st
 
 
 def _call_matches(calls: List[str], name: str) -> bool:
-    """Tam ad uyumu: 'f' (bare) veya 'x.y.f' (dotname sonu)."""
+    """Full-name match: bare 'f' or dotted-tail 'x.y.f'."""
     suf = f".{name}"
     return any(c == name or c.endswith(suf) for c in calls)
 
 
 def _all_symbols(files: Dict[str, FileMap]) -> List[Symbol]:
-    """Tum symbol'lar: modul fonk + metot + nested (call graph du gumleri)."""
+    """All symbols: module functions + methods + nested (call-graph edges)."""
     out: List[Symbol] = []
     for fm in files.values():
         out.extend(fm.functions)
@@ -110,7 +110,7 @@ def _all_symbols(files: Dict[str, FileMap]) -> List[Symbol]:
 
 
 def _all_callers(files: Dict[str, FileMap], name: str) -> List[Dict[str, Any]]:
-    """Bir adin kime cagrildigini bul: modul fonk + metot + nested (tam call graph)."""
+    """Find who calls a name: module functions + methods + nested (full call graph)."""
     hits: List[Dict[str, Any]] = []
     for s in _all_symbols(files):
         if _call_matches(s.calls, name) and s.name != name:
@@ -127,28 +127,28 @@ def _all_callers(files: Dict[str, FileMap], name: str) -> List[Dict[str, Any]]:
 def _import_targets(
     mod: str, level: int, imp_file: str, files: Dict[str, FileMap]
 ) -> List[str]:
-    """import ifadesini dosya yollarina tam coz (hala cozulmese ust-seviye approx)."""
+    """Resolve an import to file paths (fall back to a package-level approximation)."""
     cands: List[str] = []
     if mod:
         if level:
-            # relative: from .sub import X — hedef, imp_file'in PAKETI icinde
+            # relative: from .sub import X — the target lives inside the package of imp_file
             parts = imp_file.split("/")
             base = "/".join(parts[:-1])
             rel = f"{base}/{mod}" if base else mod
         else:
             rel = mod
         rel = rel.replace(".", "/")
-        # Not: noktalı importta a/__init__.py kenari EKLENMEZ — package calisma
-        # artifact'i her yerde olur, dongu raporu gurusu yapar (yalnizca acik hedef).
+        # Note: the a/__init__.py edge is NOT added for dotted imports — a package
+        # runtime artifact would pollute every cycle report (explicit targets only).
         cands = [f"{rel}.py", f"{rel}/__init__.py"]
     elif level:
-        # from . import X (module bos, level>0): hedef = imp_file'in paketi
+        # from . import X (empty module, level>0): target = the package of imp_file
         parts = imp_file.split("/")
         if len(parts) > 1 or imp_file == "__init__.py":
             base = "/".join(parts[:-1])
             if base:
                 cands.append(f"{base}/__init__.py")
-    # tam cozum varsa onu dondur
+    # return the full resolution when found
     found = [c for c in cands if c in files]
     if found:
         return found

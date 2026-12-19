@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""R4 regresyonu: 26 komut x 2 proje smoke + R4-1/R4-8 dogrulama.
+"""R4 regression: 26 commands x 2 projects smoke + R4-1/R4-8 verification.
 
 Author: Selim Keskin
 """
@@ -17,7 +17,7 @@ PROJELER = [
     "/home/gm/_rag_system_pro",
 ]
 
-# (komut, argumanlar) — her projede calisabilir guvenli argumanlar
+# (command, arguments) — safe arguments that work in every project
 CALLS: list[tuple[str, list[str]]] = [
     ("summary", []),
     ("files", []),
@@ -46,7 +46,7 @@ CALLS: list[tuple[str, list[str]]] = [
     ("lines", []),
 ]
 
-# path gerektiren komutlar: proje buyukligine gore gercek dosya sec
+# commands requiring a path: pick a real file based on project size
 PATH_KOMUTLAR = {"toc", "file", "head", "tail", "lines"}
 
 
@@ -66,13 +66,13 @@ def main() -> int:
     hata = []
     for proj in PROJELER:
         dosya = _bir_dosya(proj)
-        print(f"=== {proj} (ornek dosya: {dosya}) ===")
+        print(f"=== {proj} (sample file: {dosya}) ===")
         for komut, args in CALLS:
             if komut in PATH_KOMUTLAR:
                 args = [dosya]
             cmd = [PY, KVIEW, "--project", proj, komut, *args]
             p = subprocess.run(cmd, capture_output=True, text=True, timeout=180)
-            # sozdesme: exit 0 + JSON  VEYA  exit 1 + {"hata": ...} (symbol yoksa)
+            # contract: exit 0 + JSON  OR  exit 1 + {"hata": ...} (when the symbol is missing)
             ok = False
             if p.returncode == 0:
                 try:
@@ -91,9 +91,9 @@ def main() -> int:
                 continue
             basari += 1
             print(f"  OK {komut}")
-    print(f"\nSMOKE: {basari}/{len(CALLS) * len(PROJELER)} komut basarili")
+    print(f"\nSMOKE: {basari}/{len(CALLS) * len(PROJELER)} commands succeeded")
 
-    # R4-8: grep --limit 0 sinirsiz (test_only'de 'def cmd_' = 96)
+    # R4-8: grep --limit 0 is unlimited (96 'def cmd_' in test_only)
     cmd = [
         PY,
         KVIEW,
@@ -138,10 +138,10 @@ def main() -> int:
         "main_blok",
     }
     if set(anahtarlar) == beklenen:
-        print("R4-1: file anahtarlari _SCHEMA ile birebir uyumlu")
+        print("R4-1: file keys match _SCHEMA exactly")
     else:
         hata.append(
-            f"R4-1: file anahtari farki "
+            f"R4-1: file key mismatch "
             f"eksik={sorted(beklenen - set(anahtarlar))} "
             f"fazla={sorted(set(anahtarlar) - beklenen)}"
         )
@@ -151,7 +151,7 @@ def main() -> int:
         for h in hata:
             print(f"  X {h}")
         return 1
-    print("\nREGRESYON TEMIZ")
+    print("\nREGRESSION CLEAN")
     return 0
 
 

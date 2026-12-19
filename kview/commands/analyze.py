@@ -15,12 +15,13 @@ from ..queries import _all_symbols, _call_matches
 
 
 def cmd_api(a, files: Dict[str, FileMap]) -> int:
-    """API endpoint'leri: framework on eki (app./router./api./blueprint./bp.) zorunlu —
-    unittest.mock'un @patch('/x') false-positive'i elenir.
-    Multi-satir dekorator destekli: @app.get( + path sonraki satirda (bütün-kaynak tarama).
+    """API endpoints: a framework decorator prefix (app./router./api./blueprint./bp.)
+    is required so unittest.mock's @patch('/x') cannot produce false endpoints.
+    Multi-line decorators supported: @app.get( with the path on the next line
+    (whole-source scan).
     """
     routes: List[Dict[str, Any]] = []
-    # grup 1 = dekorator, grup 2 = yol; ( ile path arasinda bosluk/yorum/satir-kirigi serbest
+    # group 1 = decorator, group 2 = path; whitespace/comments/newlines allowed between ( and path
     rx = re.compile(
         r"(@(?:(?:app|router|api|blueprint|bp|view)\.)"
         r"(?:route|get|post|put|delete|patch))\s*\((?:\s|#[^\n]*)*[\"']([^\"']+)[\"']",
@@ -44,11 +45,11 @@ def cmd_api(a, files: Dict[str, FileMap]) -> int:
 
 
 def cmd_db_schema(a, files: Dict[str, FileMap]) -> int:
-    """Veritabani semasi: __tablename__ (SQLAlchemy) + SQL ifadelerindeki nesne adlari."""
+    """Database schema: __tablename__ (SQLAlchemy) + object names in SQL statements."""
     tables: List[Dict[str, Any]] = []
     seen: set = set()
     rx_table = re.compile(r"__tablename__\s*=\s*['\"]([^'\"]+)['\"]")
-    # CREATE TABLE/INSERT INTO/FROM/UPDATE sonrasi TAM kimlik (tek karakter degil)
+    # full identifier after CREATE TABLE/INSERT INTO/FROM/UPDATE (not a single char)
     rx_sql = re.compile(
         r"\b(CREATE\s+TABLE|INSERT\s+INTO|FROM|UPDATE)\s+['`]?([A-Za-z_]\w*)", re.I
     )
@@ -83,7 +84,7 @@ def cmd_db_schema(a, files: Dict[str, FileMap]) -> int:
         except Exception:
             continue
         for i, line in enumerate(src.splitlines(), 1):
-            # Python 'from X import Y' satirlarinda FROM SQL degildir
+            # in Python "from X import Y" lines, FROM is not SQL
             if line.strip().startswith("from ") and "import" in line:
                 continue
             key: tuple
@@ -102,8 +103,8 @@ def cmd_db_schema(a, files: Dict[str, FileMap]) -> int:
                     )
             m = rx_sql.search(line)
             if m:
-                # FROM/UPDATE Python ile cakisabilir (raise X from e, lower-case degisken);
-                # kucuk harfliyse yalnizca string icerisinde (SQL) kabul et
+                # FROM/UPDATE can collide with Python (raise X from e, lowercase variables);
+                # accept lowercase occurrences only inside string literals (SQL)
                 kw = m.group(1)
                 if kw != kw.upper() and ("'" not in line and '"' not in line):
                     m = None
@@ -179,10 +180,11 @@ def cmd_todo(a, files: Dict[str, FileMap]) -> int:
 
 
 def cmd_dead_code(a, files: Dict[str, FileMap]) -> int:
-    """Potansiyel kullanimaz kod: hicbir yerden cagrilmayan public fonk/metot.
+    """Potentially unused code: public functions/methods never called anywhere.
 
-    Elenen FP kaynaklari: __all__ isimleri, CLI dekoratori (argparse/click/typer),
-    test_* (pytest dinamik dispatch), main. Esleme tam adli (bare + dotname sonu).
+    Filtered false-positive sources: names in __all__, CLI decorators
+    (argparse/click/typer), test_* (pytest dynamic dispatch), main.
+    Matching uses full names (bare + dotted tail).
     """
     all_symbols = _all_symbols(files)
     all_calls: List[str] = []

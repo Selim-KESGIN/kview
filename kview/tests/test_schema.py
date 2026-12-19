@@ -1,8 +1,9 @@
-"""kview tests — SKEMA KAYMASI onleme (R4).
+"""kview tests — SCHEMA DRIFT prevention (R4).
 
-Her komutun GERCEK ust-cekirdek cikti anahtarlari `_SCHEMA` tablosuyla birebir
-karsilastirilir. Bir komutun cikti sekli degisir ve _SCHEMA guncellenmezse (ya da
-tersi) bu test kirmizilir. R4-1 (file) kaymasinin yapisal olarak tekrarini engeller.
+Every command's ACTUAL top-level output keys are compared one-to-one with the
+`_SCHEMA` table. If a command's output shape changes without updating _SCHEMA
+(or vice versa), this test turns red. Structurally prevents the R4-1 (file)
+drift from ever recurring.
 
 Calistirma:
     /home/gm/_python_venv/bin/python -m pytest \
@@ -25,8 +26,8 @@ KVIEW = TOOLS / "kview.py"
 PY = sys.executable  # pytest venv python'u ile
 FIXTURE = HERE / "fixture_proj"
 
-# (komut, argumanlar) — fixture'daki bilinir symbol'ler.
-# Not: her komut SONUC bulunsa da bulunmasa da sabit ust-anahtar setini basar.
+# (command, arguments) — known symbols in the fixture.
+# Note: every command emits a stable top-level key set whether results exist or not.
 CALLS: List[Tuple[str, List[str]]] = [
     ("summary", []),
     ("files", []),
@@ -72,7 +73,7 @@ def _schema_table() -> Dict[str, Dict[str, str]]:
 
 
 def test_tum_komutlar_schemayla_uyumlu() -> None:
-    """26 komutun her biri: gercek ust-anahtar seti == _SCHEMA anahtar seti."""
+    """Each of the 26 commands: actual top-level key set == _SCHEMA key set."""
     schema = _schema_table()
     hata: List[str] = []
     for komut, args in CALLS:
@@ -80,32 +81,32 @@ def test_tum_komutlar_schemayla_uyumlu() -> None:
         gercek = set(out.keys())
         beklenen = set(schema[komut].keys())
         if komut == "context":
-            # kosullu anahtarlar (symbol turune gore class/fonksiyon degisir)
-            assert {"symbol"} <= gercek, "context: 'symbol' anahtari yok"
+            # conditional keys (class/function presence depends on the symbol kind)
+            assert {"symbol"} <= gercek, "context: missing 'symbol' key"
             if not (gercek <= beklenen):
                 hata.append(
-                    f"context: schemada olmayan anahtar {sorted(gercek - beklenen)}"
+                    f"context: key not in schema {sorted(gercek - beklenen)}"
                 )
             continue
         if gercek != beklenen:
             eksik = sorted(beklenen - gercek)
             fazla = sorted(gercek - beklenen)
-            hata.append(f"{komut}: eksik={eksik} fazla={fazla}")
-    assert not hata, "SKEMA KAYMASI:\n" + "\n".join(hata)
+            hata.append(f"{komut}: missing={eksik} extra={fazla}")
+    assert not hata, "SCHEMA DRIFT:\n" + "\n".join(hata)
 
 
 def test_file_cikti_turkce_anahtar() -> None:
-    """R4-1: file cikti anahtarlari Turkce (asdict Ingilizce degil)."""
+    """R4-1: file output keys are Turkish (not asdict English)."""
     out = _run("file", ["core.py"])
-    for zorunlu in ("dosya", "satir", "siniflar", "fonksiyonlar", "metotlar"):
-        assert zorunlu in out, f"file: '{zorunlu}' anahtari eksik"
-    for eski in ("path", "lines", "classes", "functions"):
-        assert eski not in out, f"file: eski Ingilizce anahtar '{eski}' henuz var"
+    for required in ("dosya", "satir", "siniflar", "fonksiyonlar", "metotlar"):
+        assert required in out, f"file: missing key '{required}'"
+    for legacy in ("path", "lines", "classes", "functions"):
+        assert legacy not in out, f"file: legacy English key '{legacy}' still present"
 
 
 def test_limit_0_sinirsiz() -> None:
-    """R4-8: --limit 0 sinirsiz sonuc doner (50'de kesilmez)."""
-    # fixture core.py'de 'def ' 8 kez geciyor; limit 0 icinde hepsi gelmeli
+    """R4-8: --limit 0 returns unlimited results (not capped at 50)."""
+    # 'def ' appears 8 times in fixture core.py; with limit 0 all must arrive
     cmd = [
         PY,
         str(KVIEW),
@@ -124,5 +125,5 @@ def test_limit_0_sinirsiz() -> None:
     )
     assert (
         out["bulunan"] == n_def
-    ), f"limit=0: bulunan={out['bulunan']} ama dosyada {n_def} 'def ' var"
+    ), f"limit=0: found={out['bulunan']} but the file has {n_def} 'def '"
     assert out["limit_doldu"] is False

@@ -1,11 +1,11 @@
-"""kview — Python kod tabani soru motoru (paket).
+"""kview — Python codebase question engine (package).
 
-Kullanim:
-    python kview.py --project <proje> <komut>   (tools/ icerindeki eski wrapper)
-    python -m kview --project <proje> <komut>   (bu paket)
+Usage:
+    python kview.py --project <proj> <command>   (direct-run wrapper)
+    python -m kview --project <proj> <command>   (this package)
 
-Katmanlar (tek yonlu ithal): models -> parser -> scan -> queries ->
-commands/* -> cli. Cikti: varsayilan JSON (stdout); hata: {"hata": ...} + exit!=0.
+Layers (one-way imports): models -> parser -> scan -> queries ->
+commands/* -> cli. Output: JSON on stdout by default; errors: {"hata": ...} + exit != 0.
 
 Author: Selim Keskin
 """

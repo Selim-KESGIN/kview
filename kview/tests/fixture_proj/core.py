@@ -11,22 +11,22 @@ API_KEY = os.environ.get("FIXTURE_API_KEY", "")
 
 
 class BaseItem:
-    """Taban sinif (kalitim testi)."""
+    """Base class (inheritance test)."""
 
 
 class Item(BaseItem):
-    """Basit bir veri sinifi."""
+    """A simple data class."""
 
     def __init__(self, name: str, value: int = 0) -> None:
         self.name = name
         self.value = value
 
     def to_dict(self) -> Dict[str, Any]:
-        """dict'e cevir."""
+        """Convert to dict."""
         return {"name": self.name, "value": self.value}
 
     def nested_helper(self) -> int:
-        """Yuzeyde gorunen metot."""
+        """Method with a visible nested helper."""
 
         def _ikili(x: int) -> int:
             return x * 2
@@ -35,37 +35,37 @@ class Item(BaseItem):
 
 
 class NestedOnly:
-    """Yalnizca ic icine gmis sinif iceren sinif."""
+    """A class containing only a nested class."""
 
     class Inner:
-        """Ic sinif."""
+        """Inner class."""
 
         def run(self) -> str:
             return "inner"
 
 
 def create_item(name: str) -> Item:
-    """Item factory fonksiyonu."""
+    """Item factory function."""
     return Item(name)
 
 
 def call_helper(a: int, b: int) -> int:
-    """Toplama yardimcisi."""
+    """Addition helper."""
     return a + b
 
 
 def call_other(x: int) -> int:
-    """call_helper'i cagiran fonk (call graph testi)."""
+    """Function calling call_helper (call-graph test)."""
     return call_helper(x, 1)
 
 
 def standalone(x: List[str]) -> int:
-    """Hicbir yeri cagirmayan, hic cagrilmayan fonk (dead-code adayi)."""
+    """Function that neither calls nor is called (dead-code candidate)."""
     return len(x)
 
 
 def entrypoint() -> None:
-    """Ana giris (entrypoint testi)."""
+    """Main entry (entrypoint test)."""
     call_other(1)
 
 

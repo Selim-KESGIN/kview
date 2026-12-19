@@ -41,28 +41,28 @@ _PROG = "kview"
 
 
 def _add_common(p: argparse.ArgumentParser) -> None:
-    """Ortak opsiyonlar (her alt komutta kullanilir: `<cmd> ... --limit N`)."""
-    p.add_argument("--limit", type=int, default=50, help="sonuc siniri (0=sinirsiz)")
+    """Common options (available on every subcommand: `<cmd> ... --limit N`)."""
+    p.add_argument("--limit", type=int, default=50, help="result cap (0 = unlimited)")
     p.add_argument(
-        "--top", type=int, default=10, help="liste siniri (summary en_buyuk)"
+        "--top", type=int, default=10, help="list cap (summary en_buyuk_dosya)"
     )
-    p.add_argument("--min-lines", type=int, default=0, help="kucuk dosyalari at")
+    p.add_argument("--min-lines", type=int, default=0, help="skip small files")
     p.add_argument(
         "--exclude",
         action="append",
         default=[],
         metavar="ONFK",
-        help="ek hariç önek (tekrarlanabilir; örn. --exclude data/backup). "
-        "Varsayılan hariçler: build/dist/.venv/venv/__pycache__/.git/*.egg-info",
+        help="extra exclusion prefix (repeatable; e.g. --exclude data/backup). "
+        "Default exclusions: build/dist/.venv/venv/__pycache__/.git/*.egg-info",
     )
-    p.add_argument("--human", action="store_true", help="okunur cikti (JSON degil)")
+    p.add_argument("--human", action="store_true", help="human-readable output (instead of JSON)")
 
 
 def build_parser() -> argparse.ArgumentParser:
     ap = argparse.ArgumentParser(
-        prog=_PROG, description="Python kod tabani soru motoru (headless, JSON)"
+        prog=_PROG, description="Python codebase question engine (headless, JSON)"
     )
-    ap.add_argument("--project", default=".", help="proje koku (varsayilan CWD)")
+    ap.add_argument("--project", default=".", help="project root (default: current dir)")
     sub = ap.add_subparsers(dest="cmd", required=True)
 
     def mk(
@@ -79,66 +79,66 @@ def build_parser() -> argparse.ArgumentParser:
             p.add_argument(k, **v)
         return p
 
-    mk("summary", "proje ozeti")
-    mk("files", "tum .py dosyalari")
-    mk("toc", "dosya iskeleti", ("path", "dosya yolu"))
-    mk("file", "tek dosya haritasi", ("path", "dosya yolu"))
-    mk("class", "sinif detay", ("name", "sinif adi"))
-    mk("func", "fonksiyon detay", ("name", "fonk adi"))
-    mk("context", "360° symbol", ("name", "symbol adi"))
+    mk("summary", "project overview")
+    mk("files", "all .py files")
+    mk("toc", "file skeleton", ("path", "file path"))
+    mk("file", "full map of one file", ("path", "file path"))
+    mk("class", "class detail", ("name", "class name"))
+    mk("func", "function detail", ("name", "function name"))
+    mk("context", "360° symbol", ("name", "symbol name"))
     mk(
         "search",
-        "ad/docstring/yorum aramasi (string literal kapsam disi; icin grep kullan)",
-        ("text", "arama metni"),
+        "name/docstring/comment search (string literals out of scope; use grep for those)",
+        ("text", "search text"),
     )
     mk(
         "grep",
-        "icerik regex",
+        "content regex",
         ("pattern", "regex"),
         opts=[
             ("--file", {"default": None}),
             ("--sadece-symbol", {"action": "store_true"}),
         ],
     )
-    mk("deps", "modul importlari", ("module", "modul/dosya"))
-    mk("imported-by", "kimi import ediyor", ("module", "modul adi"))
-    mk("callers", "kimi cagiriyor", ("name", "fonk adi"))
-    mk("callees", "neyi cagiriyor", ("name", "fonk adi"))
+    mk("deps", "module imports", ("module", "module/file"))
+    mk("imported-by", "who imports this module", ("module", "module name"))
+    mk("callers", "who calls this function", ("name", "function name"))
+    mk("callees", "what does it call", ("name", "function name"))
     mk(
         "call-tree",
-        "cagri agaci",
-        ("name", "fonk adi"),
+        "call tree",
+        ("name", "function name"),
         opts=[("--derinlik", {"type": int, "default": 3})],
     )
-    mk("cycle", "dongusel import")
-    mk("api", "API endpoint'leri")
-    mk("db-schema", "veritabani semasi")
-    mk("entrypoints", "giris noktasi")
-    mk("types", "veri modelleri")
+    mk("cycle", "circular imports")
+    mk("api", "API endpoints")
+    mk("db-schema", "database schema")
+    mk("entrypoints", "entrypoints")
+    mk("types", "data models")
     mk("todo", "TODO/FIXME")
-    mk("dead-code", "kullanimaz kod")
+    mk("dead-code", "unused code")
     mk(
         "about",
-        "proje kimligi + README + yapi (proje nedir?)",
+        "project identity + README + structure (what is this project?)",
         opts=[("--lines", {"type": int, "default": 40})],
     )
-    mk("config", "sabitler + ortam degiskenleri")
+    mk("config", "constants + environment variables")
     mk(
         "head",
-        "dosya basi (docstring + ilk N satir)",
-        ("path", "dosya yolu"),
+        "file head (docstring + first N lines)",
+        ("path", "file path"),
         opts=[("--lines", {"type": int, "default": 30})],
     )
     mk(
         "tail",
-        "dosya sonu (son N satir + __main__ blogu)",
-        ("path", "dosya yolu"),
+        "file tail (last N lines + __main__ block)",
+        ("path", "file path"),
         opts=[("--lines", {"type": int, "default": 25})],
     )
     mk(
         "lines",
-        "serbest satir araligi (sed -n esdegeri; govde/ortala okuma)",
-        ("path", "dosya yolu"),
+        "free line range (sed -n equivalent; read any body region)",
+        ("path", "file path"),
         opts=[
             ("--baslangic", {"type": int, "default": 1}),
             ("--n", {"type": int, "default": 40}),
@@ -146,13 +146,13 @@ def build_parser() -> argparse.ArgumentParser:
     )
     mk(
         "schema",
-        "komutlarin cikti semasi + ornek (discoverability)",
+        "output schema of commands (discoverability)",
         opts=[
             (
                 "--komut",
                 {
                     "default": None,
-                    "help": "komut adi (verilmezse tum komutlarin anahtarlari)",
+                    "help": "command name (omit to list keys of all commands)",
                 },
             )
         ],
@@ -199,7 +199,7 @@ def main(argv: Optional[List[str]] = None) -> int:
     freeze_support()
     ap = build_parser()
     a = ap.parse_args(argv)
-    # negatif limit/top sessizce yanlis dilim yapmasin ([::-1] gibi)
+    # clamp negative limit/top so they never silently reverse a slice ([::-1])
     a.limit = max(0, a.limit)
     a.top = max(1, a.top)
     a.min_lines = max(0, a.min_lines)
@@ -210,15 +210,15 @@ def main(argv: Optional[List[str]] = None) -> int:
     root = Path(a.project).resolve()
     if not root.exists():
         print(
-            json.dumps({"hata": f"proje yolu gecersiz: {root}"}, ensure_ascii=False),
+            json.dumps({"hata": f"invalid project path: {root}"}, ensure_ascii=False),
             file=sys.stderr,
         )
         return 1
-    # sicak tarama (indeks YOK): her sorgu taze parse; artifact hariçleri scan'de
+    # hot scan (NO index): every query re-parses; artifact exclusions live in scan
     files = _load_all(root, tuple(a.exclude))
     if not files:
         print(
-            json.dumps({"hata": f".py dosya bulunamadi: {root}"}, ensure_ascii=False),
+            json.dumps({"hata": f"no .py files found: {root}"}, ensure_ascii=False),
             file=sys.stderr,
         )
         return 1

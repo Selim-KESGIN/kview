@@ -28,7 +28,7 @@ def cmd_deps(a, files: Dict[str, FileMap]) -> int:
             target = path
             break
     if not target:
-        return _err(f"modül/dosya bulunamadi: {mod}", a)
+        return _err(f"module/file not found: {mod}", a)
     fm = files[target]
     return _out(
         {
@@ -70,7 +70,7 @@ def cmd_callers(a, files: Dict[str, FileMap]) -> int:
 def cmd_callees(a, files: Dict[str, FileMap]) -> int:
     found = _find_symbol(files, a.name)
     if not found:
-        return _err(f"fonksiyon bulunamadi: {a.name}", a)
+        return _err(f"function not found: {a.name}", a)
     s = found[0]
     return _out(
         {
@@ -85,8 +85,8 @@ def cmd_callees(a, files: Dict[str, FileMap]) -> int:
 
 def cmd_call_tree(a, files: Dict[str, FileMap]) -> int:
     if not _find_symbol(files, a.name):
-        return _err(f"fonksiyon bulunamadi: {a.name}", a)
-    # BFS aşağı doğru (tam adli: cozumleme son segmentten, etiket tam ad)
+        return _err(f"function not found: {a.name}", a)
+    # BFS downward (resolution from the last segment; labels keep the full name)
     visited = {a.name}
     queue = [(a.name, 0)]
     tree: List[Dict[str, Any]] = []
@@ -106,7 +106,7 @@ def cmd_call_tree(a, files: Dict[str, FileMap]) -> int:
 
 
 def cmd_cycle(a, files: Dict[str, FileMap]) -> int:
-    """Dongusel import: TAM modul cozumleme (package genisletme yoksa approx)."""
+    """Circular imports: FULL module resolution (approximate only if unresolved)."""
     graph: Dict[str, List[str]] = {}
     for path, fm in files.items():
         targets: set = set()

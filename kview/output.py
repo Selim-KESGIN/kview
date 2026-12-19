@@ -47,7 +47,7 @@ def _err(msg: str, a) -> int:
 
 
 def _cap(seq: list, limit: int) -> list:
-    """limit<=0 => sinirsiz; yoksa ilk limit eleman (--limit 0 destek)."""
+    """limit <= 0 means unlimited; otherwise the first `limit` items (--limit 0 supported)."""
     return seq if limit <= 0 else seq[:limit]
 
 

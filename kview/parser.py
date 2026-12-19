@@ -14,7 +14,7 @@ from .models import ClassInfo, FileMap, Symbol
 
 
 def _unparse_safe(node: Optional[ast.expr]) -> Optional[str]:
-    """AST ifadesini metne cevirmeye calis; basarisizsa None."""
+    """Try to unparse an AST expression to text; return None on failure."""
     if node is None:
         return None
     try:
@@ -46,7 +46,7 @@ def _call_target(f: ast.expr) -> Optional[str]:
 
 
 def _env_name_from_node(n: ast.AST) -> Optional[str]:
-    """os.getenv('X') / os.environ.get('X') / os.environ['X'] ise env adini dondur."""
+    """Return the env var name for os.getenv('X') / os.environ.get('X') / os.environ['X']."""
     try:
         if isinstance(n, ast.Call):
             f = n.func
@@ -91,7 +91,7 @@ def _env_name_from_node(n: ast.AST) -> Optional[str]:
 def _make_symbol(
     node: ast.FunctionDef | ast.AsyncFunctionDef, rel: str, class_name: Optional[str]
 ) -> Symbol:
-    """FunctionDef/AsyncFunctionDef -> tam Symbol (modul fonk veya metot)."""
+    """FunctionDef/AsyncFunctionDef -> full Symbol (module function or method)."""
     sig, params, ret = _sig_from_node(node)
     return Symbol(
         node.name,
@@ -114,7 +114,7 @@ def _make_symbol(
 
 
 def _param_str(a: ast.arg, default: Optional[ast.expr] = None) -> str:
-    """Tek parametre metni: ad + annotation + default."""
+    """Single parameter text: name + annotation + default."""
     ann = f": {ast.unparse(a.annotation)}" if a.annotation else ""
     dflt = f" = {_unparse_safe(default)}" if default is not None else ""
     return f"{a.arg}{ann}{dflt}"
@@ -123,10 +123,10 @@ def _param_str(a: ast.arg, default: Optional[ast.expr] = None) -> str:
 def _sig_from_node(
     node: ast.FunctionDef | ast.AsyncFunctionDef,
 ) -> tuple[str, List[str], Optional[str]]:
-    """İmza, parametre listesi, dönen tip (pos + kwonly default dahil)."""
+    """Signature, parameter list and return type (positional + kw-only defaults included)."""
     args = node.args
     params: List[str] = []
-    # positional (posonly + args): default'lar son N arguma hizali
+    # positional (posonly + args): defaults align with the last N arguments
     pos = list(args.posonlyargs) + list(args.args)
     defaults = args.defaults  # son len(defaults) positional'a ait
     offset = len(pos) - len(defaults)
@@ -138,7 +138,7 @@ def _sig_from_node(
             f": {ast.unparse(args.vararg.annotation)}" if args.vararg.annotation else ""
         )
         params.append(f"*{args.vararg.arg}{ann}")
-    # keyword-only: kw_defaults her kwonly arga hizali (None = default yok)
+    # keyword-only: kw_defaults align with each kw-only arg (None = no default)
     for a, d in zip(args.kwonlyargs, args.kw_defaults or []):
         params.append(_param_str(a, d))
     if args.kwarg:
@@ -166,7 +166,7 @@ def _resolve_import_module(alias: str) -> str:
 
 
 def _local_tops(root: Path) -> set:
-    """Proje kökündeki tüm üst-seviye modül/paket adları (bir kez hesaplanır)."""
+    """All top-level module/package names in the project root (computed once)."""
     tops: set = set()
     for p in root.rglob("*.py"):
         try:
@@ -191,7 +191,7 @@ def _parse_file(path: Path, root: Path, local_tops: set) -> FileMap:
     except Exception as e:  # noqa: BLE001
         return FileMap(rel, 0, "", [], [], [], [], [], [], errors=f"okuma: {e}")
     try:
-        # kaynak dosyadaki gecersiz escape vb. uyarilari bastir (stderr temiz kalsin)
+        # silence warnings from the source file (invalid escapes etc.); keep stderr clean
         with warnings.catch_warnings():
             warnings.simplefilter("ignore")
             tree = ast.parse(src, filename=str(path))
@@ -300,7 +300,7 @@ def _parse_file(path: Path, root: Path, local_tops: set) -> FileMap:
         return bases
 
     def _handle_class(node: ast.ClassDef, top_level: bool) -> None:
-        """Sinif + dogrudan metotlari + nested sinif/kosullu cos (rekursif)."""
+        """Class + its direct methods + nested classes/conditional defs (recursive)."""
         methods: List[str] = []
         attrs: List[str] = []
         for m in node.body:
@@ -335,7 +335,7 @@ def _parse_file(path: Path, root: Path, local_tops: set) -> FileMap:
         (classes if top_level else nested_classes).append(ci)
 
     def _walk_control(node: ast.AST, class_name: Optional[str]) -> None:
-        """Kontrol akisi ici: fonk/sinif/import yakala (kosullu cos)."""
+        """Inside control flow: capture functions/classes/imports (conditional defs)."""
         for child in ast.iter_child_nodes(node):
             if isinstance(child, (ast.FunctionDef, ast.AsyncFunctionDef)):
                 if class_name is not None:
@@ -353,7 +353,7 @@ def _parse_file(path: Path, root: Path, local_tops: set) -> FileMap:
                 _walk_control(child, class_name)
 
     def _walk_func_inner(node: ast.AST, class_name: Optional[str]) -> None:
-        """Fonk/metot govdesi icindeki nested fonk/sinif."""
+        """Nested functions/classes inside a function/method body."""
         for child in ast.iter_child_nodes(node):
             if isinstance(child, (ast.FunctionDef, ast.AsyncFunctionDef)):
                 nested_symbols.append(_make_symbol(child, rel, class_name))
@@ -378,7 +378,7 @@ def _parse_file(path: Path, root: Path, local_tops: set) -> FileMap:
         elif isinstance(node, ast.ClassDef):
             _handle_class(node, True)
         elif isinstance(node, ast.If):
-            # __main__ bloku tespiti (AST): if __name__ == "__main__":
+            # __main__ block detection (AST): if __name__ == "__main__":
             t = node.test
             if (
                 isinstance(t, ast.Compare)
@@ -433,7 +433,7 @@ def _parse_file(path: Path, root: Path, local_tops: set) -> FileMap:
                         }
                     )
 
-    # ortam degiskeni kullanimlari (os.getenv / os.environ)
+    # environment variable usages (os.getenv / os.environ)
     env_vars: List[Dict[str, Any]] = []
     seen_env: set = set()
     for n in ast.walk(tree):
@@ -460,7 +460,7 @@ def _parse_file(path: Path, root: Path, local_tops: set) -> FileMap:
         all_names=all_names,
         main_block=main_block,
     )
-    # calls'ı symbol'lara işle (modul fonk + metot + nested)
+    # attach calls to symbols (module functions + methods + nested)
     for s in top_funcs:
         s.calls = calls_by_symbol.get(f"{rel}::{s.name}", [])
     for s in method_symbols:
@@ -473,7 +473,7 @@ def _parse_file(path: Path, root: Path, local_tops: set) -> FileMap:
     for c in classes:
         for mn in c.methods:
             cmethods_calls = calls_by_symbol.get(f"{rel}::{c.name}.{mn}", [])
-            # method'ları functions listesinde yok; calls'ı class'a bağla (context için)
-            c.methods = c.methods  # (değişmez)
+            # methods are not in the functions list; keep the class link for context
+            c.methods = c.methods  # (unchanged)
             _ = cmethods_calls
     return fm

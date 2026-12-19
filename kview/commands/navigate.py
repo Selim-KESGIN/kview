@@ -25,17 +25,17 @@ def cmd_summary(a, files: Dict[str, FileMap]) -> int:
     n_methods = sum(len(c.methods) for fm in files.values() for c in fm.classes)
     internal = sorted({m for fm in files.values() for m in fm.imports_internal})
     external = sorted({m for fm in files.values() for m in fm.imports_external})
-    # dis paketleri ucuncu taraf / stdlib olarak ayir (sys.stdlib_module_names)
+    # split external imports into third-party vs stdlib (sys.stdlib_module_names)
     stdlib = [m for m in external if m.split(".")[0] in sys.stdlib_module_names]
     third_party = [
         m for m in external if m.split(".")[0] not in sys.stdlib_module_names
     ]
     biggest = sorted(files.values(), key=lambda f: f.lines, reverse=True)[: a.top]
     entrypoints = _detect_entrypoints(files)
-    # artifact/backup hariç sayilari (saydamlik: hangi dosyalar tarandi disinda kaliyor)
+    # per-key exclusion counts (transparency: what was not scanned)
     _, excluded = _discover(Path(a.project), tuple(a.exclude))
-    # R5-3: dikkat — "göze sok" öğeleri. En sik gozden kacan proje araclari
-    # burada: __main__ blogu olan ama hicbir yerden import edilmeyen serbest script'ler.
+    # R5-3: attention — items that must not be missed; the most commonly
+    # overlooked project helpers: free scripts with a __main__ block that nobody imports
     imported_bases = {
         m.lstrip(".").split(".")[0]
         for fm in files.values()
@@ -87,7 +87,7 @@ def cmd_summary(a, files: Dict[str, FileMap]) -> int:
             }
             for f in biggest
         ],
-        # R5-1: entrypoint'lere amac (docstring basi) ekle — takibi acik hale getir
+        # R5-1: attach purpose (docstring preview) to entrypoints for traceability
         "entrypoint": [{**e, "doc": _doc_of(files, e["dosya"])} for e in entrypoints],
         "hatali_dosya": {p: fm.errors for p, fm in files.items() if fm.errors},
     }
@@ -119,7 +119,7 @@ def cmd_toc(a, files: Dict[str, FileMap]) -> int:
     rel = _norm_rel(a.project, a.path)
     fm = files.get(rel)
     if not fm:
-        return _err(f"dosya bulunamadi: {rel}", a)
+        return _err(f"file not found: {rel}", a)
     items: List[Dict[str, Any]] = []
     for c in fm.classes:
         items.append(
@@ -170,7 +170,7 @@ def cmd_toc(a, files: Dict[str, FileMap]) -> int:
 
 
 def cmd_file(a, files: Dict[str, FileMap]) -> int:
-    """Tek dosya haritasi (Turkce ust-anahtar; sozdesme: _SCHEMA['file'])."""
+    """Full map of one file (Turkish top-level keys; contract: _SCHEMA['file'])."""
 
     def _kisalt(doc: Optional[str]) -> str:
         return (doc or "")[:300]
@@ -178,7 +178,7 @@ def cmd_file(a, files: Dict[str, FileMap]) -> int:
     rel = _norm_rel(a.project, a.path)
     fm = files.get(rel)
     if not fm:
-        return _err(f"dosya bulunamadi: {rel}", a)
+        return _err(f"file not found: {rel}", a)
     data: Dict[str, Any] = {
         "dosya": fm.path,
         "satir": fm.lines,
@@ -212,16 +212,16 @@ def cmd_file(a, files: Dict[str, FileMap]) -> int:
 
 
 def cmd_head(a, files: Dict[str, FileMap]) -> int:
-    """Dosyanin basi (yapilandirilmis): modul docstring + ilk N kod satiri."""
+    """File head (structured): module docstring + first N code lines."""
     rel = _norm_rel(Path(a.project), a.path)
     fm = files.get(rel)
     if not fm:
-        return _err(f"dosya bulunamadi: {rel}", a)
+        return _err(f"file not found: {rel}", a)
     root = Path(a.project)
     try:
         src = (root / rel).read_text(encoding="utf-8", errors="replace")
     except Exception as e:  # noqa: BLE001
-        return _err(f"dosya okunamadi: {e}", a)
+        return _err(f"file could not be read: {e}", a)
     lines = src.splitlines()
     # modul docstring'in bitis satiri: acilis uc tirmizini bul, sonra kapanisi
     doc_end = 0
@@ -239,7 +239,7 @@ def cmd_head(a, files: Dict[str, FileMap]) -> int:
     out_lines: List[str] = []
     for i, ln in enumerate(lines, 1):
         if i <= doc_end or not ln.strip():
-            continue  # docstring bolgesi + bos satirlar
+            continue  # skip docstring region + blank lines
         out_lines.append(f"{i}: {ln}")
         if len(out_lines) >= a.lines:
             break
@@ -254,19 +254,19 @@ def cmd_head(a, files: Dict[str, FileMap]) -> int:
 
 
 def cmd_tail(a, files: Dict[str, FileMap]) -> int:
-    """Dosyanin sonu (yapilandirilmis): son N kod satiri + __main__ blogu (AST)."""
+    """File tail (structured): last N code lines + __main__ block (AST)."""
     rel = _norm_rel(Path(a.project), a.path)
     fm = files.get(rel)
     if not fm:
-        return _err(f"dosya bulunamadi: {rel}", a)
+        return _err(f"file not found: {rel}", a)
     root = Path(a.project)
     try:
         src = (root / rel).read_text(encoding="utf-8", errors="replace")
     except Exception as e:  # noqa: BLE001
-        return _err(f"dosya okunamadi: {e}", a)
+        return _err(f"file could not be read: {e}", a)
     lines = src.splitlines()
     total = len(lines)
-    # __main__ blogu: parser'in AST tespiti (fm.main_block)
+    # __main__ block: parser's AST detection (fm.main_block)
     out_lines: List[str] = []
     for i, ln in enumerate(lines, 1):
         if not ln.strip():
@@ -285,20 +285,20 @@ def cmd_tail(a, files: Dict[str, FileMap]) -> int:
 
 
 def cmd_lines(a, files: Dict[str, FileMap]) -> int:
-    """Serbest satir araligi: --baslangic N + --n M (sed -n 'N,+M p' esdegeri)."""
+    """Free line range: --baslangic N + --n M (equivalent of sed -n 'N,+M p")."""
     rel = _norm_rel(a.project, a.path)
     if rel not in files:
-        return _err(f"dosya bulunamadi: {rel}", a)
+        return _err(f"file not found: {rel}", a)
     try:
         src = (Path(a.project) / rel).read_text(encoding="utf-8", errors="replace")
     except Exception as e:  # noqa: BLE001
-        return _err(f"dosya okunamadi: {e}", a)
+        return _err(f"file could not be read: {e}", a)
     all_lines = src.splitlines()
     start = max(1, a.baslangic)
     n = max(1, a.n)
     if start > len(all_lines):
         return _err(
-            f"baslangic {start} dosya uzerinde (toplam {len(all_lines)} satir)", a
+            f"start {start} beyond file end ({len(all_lines)} lines total)", a
         )
     end = min(len(all_lines), start + n - 1)
     lines = [f"{i}: {ln}" for i, ln in enumerate(all_lines[start - 1 : end], start)]

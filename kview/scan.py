@@ -25,10 +25,10 @@ _EXCLUDED_PARTS = (
 
 
 def _is_excluded(rel: str, extra: tuple[str, ...] = ()) -> str | None:
-    """Dosya yolumu hariç mi? Hariçse anahtarı (part/önek) döndür, değilse None.
+    """Is this path excluded? Return the exclusion key (part/prefix) or None.
 
-    extra önekleri düz metin öneki olarak eşlenir: '--exclude data/backup'
-    hem data/backup/ hem data/backup_temp/ altındakileri yakalar."""
+    Extra prefixes are matched as plain text: '--exclude data/backup'
+    catches files under both data/backup/ and data/backup_temp/."""
     for part in rel.split("/"):
         if part in _EXCLUDED_PARTS or part.endswith(".egg-info"):
             return part
@@ -41,7 +41,7 @@ def _is_excluded(rel: str, extra: tuple[str, ...] = ()) -> str | None:
 def _discover(
     root: Path, extra: tuple[str, ...] = ()
 ) -> tuple[list[Path], Dict[str, int]]:
-    """Dosya keşfi: (tutulan dosyalar, hariç tutulan sayılar anahtar-bazlı)."""
+    """Discover files: (kept files, per-key counts of excluded files)."""
     kept: list[Path] = []
     excluded: Dict[str, int] = {}
     for p in sorted(root.rglob("*.py")):
@@ -61,11 +61,11 @@ def _worker(arg: tuple[str, str, list]) -> Dict[str, Any]:
 
 
 def _load_all(root: Path, extra_excludes: tuple[str, ...] = ()) -> Dict[str, FileMap]:
-    """Tüm .py dosyalarını parse et (MP ile). Sıcak tarama.
+    """Parse every .py file (with MP). Hot scan, no index.
 
-    Varsayılan hariçler: .git/node_modules/__pycache__/.venv/venv/build/dist/
-    *.egg-info (üretilmiş artifact'lar). Proje-özel hariçler için extra_excludes
-    (önek listesi, örn. ('data/backup',))."""
+    Default exclusions: .git/node_modules/__pycache__/.venv/venv/build/dist/
+    *.egg-info (generated artifacts). For project-specific exclusions pass
+    extra_excludes (prefix list, e.g. ('data/backup',))."""
     files, _excluded = _discover(root, extra_excludes)
     if not files:
         return {}
@@ -80,7 +80,7 @@ def _load_all(root: Path, extra_excludes: tuple[str, ...] = ()) -> Dict[str, Fil
         results = [asdict(_parse_file(p, root, tops)) for p in files]
     out: Dict[str, FileMap] = {}
     for r in results:
-        # dataclass'a geri çevir (asdict dict verdi)
+        # rebuild the dataclass (asdict returned a dict)
         fm = _dict_to_filemap(r)
         out[fm.path] = fm
     return out

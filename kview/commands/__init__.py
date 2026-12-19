@@ -1,7 +1,7 @@
-"""kview.commands — komut modulleri (navigate/inspect/graph/analyze/project).
+"""kview.commands — command modules (navigate/inspect/graph/analyze/project).
 
-Registry (komut adi -> islev) cli.py icerisinde tutulur; bu moduller
-cmd_<ad> islevlerini tanimlar.
+The registry (command name -> function) lives in cli.py; these modules
+define the cmd_<name> functions.
 
 Author: Selim Keskin
 """

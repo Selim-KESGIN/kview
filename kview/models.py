@@ -11,7 +11,7 @@ from typing import Any, Dict, List, Optional
 
 @dataclass
 class Symbol:
-    """Fonksiyon / metot."""
+    """A function or method."""
 
     name: str
     kind: str  # func | method | async

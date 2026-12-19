@@ -18,7 +18,7 @@ from ..queries import _all_callers, _find_class, _find_symbol, _symbol_at
 def cmd_class(a, files: Dict[str, FileMap]) -> int:
     found = _find_class(files, a.name)
     if not found:
-        return _err(f"sınıf bulunamadi: {a.name}", a)
+        return _err(f"class not found: {a.name}", a)
     data = [asdict(c) for c in _cap(found, a.limit)]
     for c in data:
         c["docstring"] = (c["docstring"] or "")[:500]
@@ -28,7 +28,7 @@ def cmd_class(a, files: Dict[str, FileMap]) -> int:
 def cmd_func(a, files: Dict[str, FileMap]) -> int:
     found = _find_symbol(files, a.name)
     if not found:
-        return _err(f"fonksiyon bulunamadi: {a.name}", a)
+        return _err(f"function not found: {a.name}", a)
     data = [asdict(s) for s in _cap(found, a.limit)]
     for s in data:
         s["docstring"] = (s["docstring"] or "")[:500]
@@ -36,12 +36,12 @@ def cmd_func(a, files: Dict[str, FileMap]) -> int:
 
 
 def cmd_context(a, files: Dict[str, FileMap]) -> int:
-    """360°: symbol detay + kimler çağırıyor + neyi çağırıyor + ilişkili."""
+    """360°: symbol detail + callers + callees + related symbols."""
     name = a.name
     found = _find_symbol(files, name)
     classes = _find_class(files, name)
     if not found and not classes:
-        return _err(f"symbol bulunamadi: {name}", a)
+        return _err(f"symbol not found: {name}", a)
     result: Dict[str, Any] = {"symbol": name}
     if classes:
         c = classes[0]
@@ -53,9 +53,9 @@ def cmd_context(a, files: Dict[str, FileMap]) -> int:
         result["tür"] = result.get("tür", "fonksiyon")
         result["fonksiyon"] = asdict(s)
         result["fonksiyon"]["docstring"] = (s.docstring or "")[:500]
-        # callees (ne çağırıyor)
+        # callees (what it calls)
         result["neyi_cagiriyor"] = _cap(s.calls, a.limit)
-        # callers (kim çağırıyor): modul fonk + metot (tam call graph)
+        # callers (who calls it): module functions + methods (full call graph)
         self_label = f"{s.class_name}.{s.name}" if s.class_name else s.name
         callers = [
             c
@@ -63,7 +63,7 @@ def cmd_context(a, files: Dict[str, FileMap]) -> int:
             if not (c["dosya"] == s.file and c["fonk"] == self_label)
         ]
         result["kime_cagrilan"] = _cap(callers, a.limit)
-    # ilişkili: aynı dosyadaki diğer symbol'lar
+    # related: other symbols in the same file
     if found:
         s = found[0]
         fm = files.get(s.file)
@@ -129,7 +129,7 @@ def cmd_search(a, files: Dict[str, FileMap]) -> int:
                         "yapı": (m.docstring or "")[:80],
                     }
                 )
-        # yorum satirlari (isim/docstring disinda kalan kavram bolgesi)
+        # comment lines (the concept space beyond names/docstrings)
         try:
             src = (Path(a.project) / path).read_text(encoding="utf-8", errors="replace")
         except Exception:
@@ -152,10 +152,10 @@ def cmd_grep(a, files: Dict[str, FileMap]) -> int:
     try:
         rx = re.compile(a.pattern)
     except re.error as e:
-        return _err(f"regex hatasi: {e}", a)
+        return _err(f"regex error: {e}", a)
     only = _norm_rel(Path(a.project), a.file) if getattr(a, "file", None) else None
     if only and only not in files:
-        return _err(f"dosya bulunamadi: {only}", a)
+        return _err(f"file not found: {only}", a)
     hits = []
     for path, fm in files.items():
         if only and path != only:
@@ -167,12 +167,12 @@ def cmd_grep(a, files: Dict[str, FileMap]) -> int:
         for i, line in enumerate(src.splitlines(), 1):
             if rx.search(line):
                 stripped = line.strip()
-                # --sadece-symbol: yalnizca symbol TANIM satirlari (def/class)
+                # --sadece-symbol: only symbol DEFINITION lines (def/class)
                 if getattr(a, "sadece_symbol", False) and not (
                     stripped.startswith(("def ", "async def ", "class "))
                 ):
                     continue
-                # hangi symbol içinde?
+                # which symbol contains this line?
                 sym = _symbol_at(files, path, i)
                 hits.append(
                     {
