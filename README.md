@@ -1,6 +1,8 @@
 # kview — Python Codebase Question Engine
 
-**Version:** 0.1.0 · **Author:** Selim Keskin · **License:** MIT
+**Version:** 0.10 · **Author:** Selim Keskin · **License:** MIT
+
+**PyPI:** https://pypi.org/project/kview/ · **GitHub:** https://github.com/Selim-KESGIN/kview · **Issues:** https://github.com/Selim-KESGIN/kview/issues
 
 > A stateless, headless, agent-first CLI that answers precise questions about a
 > Python codebase — instantly, as JSON, with **no index, no daemon, no LLM and

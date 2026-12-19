@@ -26,6 +26,12 @@ classifiers = [
     "Topic :: Software Development :: Quality Assurance",
 ]
 
+[project.urls]
+Homepage = "https://github.com/Selim-KESGIN/kview"
+Source = "https://github.com/Selim-KESGIN/kview"
+Issues = "https://github.com/Selim-KESGIN/kview/issues"
+Changelog = "https://github.com/Selim-KESGIN/kview/blob/main/CHANGELOG.md"
+
 [project.scripts]
 kview = "kview.cli:main"
 
