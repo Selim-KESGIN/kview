@@ -12,6 +12,7 @@ from multiprocessing import freeze_support
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
+from . import __version__
 from .commands.analyze import cmd_api, cmd_db_schema, cmd_dead_code, cmd_todo, cmd_types
 from .commands.graph import (
     cmd_call_tree,
@@ -63,6 +64,11 @@ def build_parser() -> argparse.ArgumentParser:
         prog=_PROG, description="Python codebase question engine (headless, JSON)"
     )
     ap.add_argument("--project", default=".", help="project root (default: current dir)")
+    ap.add_argument(
+        "--version",
+        action="version",
+        version=f"kview {__version__}",
+    )
     sub = ap.add_subparsers(dest="cmd", required=True)
 
     def mk(
