@@ -128,7 +128,7 @@ def _sig_from_node(
     params: List[str] = []
     # positional (posonly + args): defaults align with the last N arguments
     pos = list(args.posonlyargs) + list(args.args)
-    defaults = args.defaults  # son len(defaults) positional'a ait
+    defaults = args.defaults  # defaults align with the last N positional arguments
     offset = len(pos) - len(defaults)
     for idx, a in enumerate(pos):
         d = defaults[idx - offset] if idx >= offset else None
@@ -310,7 +310,7 @@ def _parse_file(path: Path, root: Path, local_tops: set) -> FileMap:
                 method_symbols.append(_make_symbol(m, rel, node.name))
                 _walk_func_inner(m, node.name)
             elif isinstance(m, ast.ClassDef):
-                _handle_class(m, False)  # nested sinif
+                _handle_class(m, False)  # nested class
             elif isinstance(m, ast.Assign):
                 for t in m.targets:
                     if isinstance(t, ast.Name):
